@@ -54,6 +54,45 @@ class Repository:
     def list_frames(self, limit=200):
         return self._dicts(select(Frame.id,Frame.session_id,Frame.frame_number,Frame.timestamp,Frame.source,
                                   Frame.image_key,Frame.description).order_by(Frame.timestamp.desc()),limit)
+
+    def list_telemetry(self, session_id=None, limit=500):
+        """Return recent telemetry flattened for dashboard tables and charts."""
+        stmt = select(
+            Frame.session_id,
+            Frame.frame_number,
+            Frame.timestamp,
+            Frame.telemetry,
+        ).order_by(Frame.timestamp.desc()).limit(max(limit * 3, limit))
+
+        if session_id:
+            stmt = select(
+                Frame.session_id,
+                Frame.frame_number,
+                Frame.timestamp,
+                Frame.telemetry,
+            ).where(Frame.session_id == session_id).order_by(
+                Frame.timestamp.desc()
+            ).limit(limit)
+
+        with Session(self.engine) as s:
+            rows = s.execute(stmt).all()
+
+        result = []
+        for row in rows:
+            payload = row.telemetry or {}
+            if not payload:
+                continue
+            item = dict(payload)
+            item.update({
+                "session_id": row.session_id,
+                "frame_number": row.frame_number,
+                "timestamp": row.timestamp,
+            })
+            result.append(item)
+            if len(result) >= limit:
+                break
+        return result
+
     def list_tracks(self, limit=200):
         return self._dicts(select(Track.id,Track.session_id,Track.tracker_id,Track.class_name,Track.first_seen,
                                   Track.last_seen,Track.observations).order_by(Track.last_seen.desc()),limit)
