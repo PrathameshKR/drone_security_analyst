@@ -16,7 +16,9 @@
 | Geofence breach | Position outside configured radius | One critical geofence alert |
 | Altitude limit | Altitude above configured limit | One high-severity altitude alert |
 | Deterministic replay | Same scenario and elapsed timestamp | Identical telemetry payload |
-| Midnight timeline | Mission start configured near 23:59 UTC | Persisted frame and telemetry timestamps cross midnight consistently |
+| Midnight telemetry | Mission starts near 23:59 UTC | Persisted frame and telemetry timestamps cross midnight consistently |
+| Midnight person loitering | Person track persists from 23:59:50 UTC for at least 20 seconds | High-severity after-hours person-dwell event and alert |
+| Daytime person loitering | Person track persists for at least 20 seconds at 12:00 UTC | Medium-severity event, no after-hours alert |
 
 Run the automated suite with:
 
