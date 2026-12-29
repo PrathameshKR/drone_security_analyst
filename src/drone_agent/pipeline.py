@@ -1,6 +1,5 @@
 import os, uuid, tempfile
 from datetime import datetime, timezone, timedelta
-import cv2
 from .tracking.bytetrack_tracker import ByteTrackTracker
 from .temporal.event_engine import TemporalEventEngine
 from .events.event_logger import EventLogger
@@ -8,6 +7,7 @@ from .storage.frame_storage import store_frame
 from .clip.embedding_generator import frame_embedding
 
 def process_video(repo, uploaded_file, sample_every=1, confidence=0.35, enable_clip=False):
+    import cv2
     session_id="session_"+uuid.uuid4().hex[:12]
     suffix=os.path.splitext(uploaded_file.name)[1] or ".mp4"
     with tempfile.NamedTemporaryFile(delete=False,suffix=suffix) as tmp:

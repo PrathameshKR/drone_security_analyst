@@ -8,7 +8,7 @@ from src.drone_agent.database.connection import get_engine, init_db
 from src.drone_agent.database.repositories import Repository
 from src.drone_agent.pipeline import process_video
 from src.drone_agent.simulator import run_demo
-from src.drone_agent.clip.clip_model import ClipEncoder
+from src.drone_agent.clip.embedding_generator import get_encoder
 
 st.set_page_config(page_title="FlytBase Drone Security Analyst", page_icon="🛡️", layout="wide")
 
@@ -92,7 +92,7 @@ with tabs[3]:
     st.caption("Metadata search matches labels and descriptions. Semantic search compares a text query with stored CLIP frame embeddings.")
     if st.button("Semantic CLIP search") and query.strip():
         try:
-            encoder = ClipEncoder()
+            encoder = get_encoder()
             vector = encoder.encode_text([query.strip()])[0]
             semantic_results = repo.semantic_search(vector, 20)
             st.dataframe(pd.DataFrame(semantic_results), use_container_width=True, hide_index=True) if semantic_results else st.info("No CLIP embeddings found. Process a video with CLIP embeddings enabled.")
