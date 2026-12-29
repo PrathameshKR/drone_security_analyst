@@ -14,6 +14,8 @@ A deterministic TelemetrySimulator generates one synthetic aircraft-state record
 
 The telemetry rule engine raises idempotent per-session alerts for low battery, GPS disconnection, geofence breach, and altitude-limit breach. Geofence checks are suppressed while GPS is disconnected because the reported position cannot be trusted.
 
+The temporal event engine emits an after-hours person-dwell event when a tracked person persists for at least 20 seconds and the dwell starts or ends during 22:00–06:00 UTC. The EventLogger promotes high-severity temporal events to alerts. This is a rule-based demonstrator; it does not infer a named property zone from image pixels.
+
 ## Dashboard
 
 The dashboard exposes the selected telemetry scenario and mission start time in UTC. The Telemetry tab shows the most recent aircraft state, battery/altitude trends, and timestamped history. Demo and uploaded-video sessions use the same simulator and persistence path.
