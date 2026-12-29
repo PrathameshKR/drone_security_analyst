@@ -5,6 +5,7 @@
 - YOLO object detection with ByteTrack persistent tracking on sampled video frames.
 - Track and per-frame detection persistence in Neon PostgreSQL.
 - Temporal event rules based on track history (person dwell and vehicle movement).
+- After-hours person-dwell alerts when a person remains visible for at least 20 seconds during the 22:00–06:00 UTC quiet-hours window.
 - Structured event and alert logging.
 - Actual sampled frame images uploaded to Neon Object Storage.
 - Simulated drone telemetry generated for every sampled video frame and attached to the same frame record.
@@ -29,6 +30,10 @@ The generated reading includes UTC timestamp, latitude, longitude, altitude, spe
 Every sampled video frame stores its corresponding telemetry payload in the existing JSON telemetry column on the Frame model. This avoids a schema migration. Operational alert rules persist to the same Alerts table used by the video event pipeline. Alerts are deduplicated per session and rule, rather than creating a new row on every frame.
 
 The dashboard lets the operator select a telemetry scenario and a mission start time in UTC. Use a mission start around 23:59 UTC to create a reproducible midnight timeline for a demonstration. All telemetry is synthetic and must not be represented as live aircraft data.
+
+## Night-time security rule
+
+The temporal event engine promotes a person-dwell event to a high-severity alert when the tracked person is visible for at least 20 seconds and the dwell period starts or ends during 22:00–06:00 UTC. For example, start a demo at 23:59:50 UTC: the persistent person track crosses midnight and should raise an after-hours person-dwell alert after the 20-second dwell threshold. This is a demonstrator rule, not a validated security policy. It does not claim the person is at a named property zone; polygon-to-world calibration is a separate feature.
 
 ## Neon setup
 
