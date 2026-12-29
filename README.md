@@ -1,97 +1,57 @@
-# FlytBase Drone Security Analyst
+# FlytBase Drone Security Analyst — v2
 
-A deployable prototype for simulated drone telemetry, video-frame ingestion, object detection, event logging, rule-based alerts, and searchable frame indexing.
+## Capabilities
+- YOLO object detection with ByteTrack persistent tracking on sampled video frames.
+- Track and per-frame detection persistence in Neon PostgreSQL.
+- Temporal event rules based on track history (person dwell and vehicle movement).
+- Structured event and alert logging.
+- Actual sampled frame images uploaded to Neon Object Storage.
+- Optional CLIP image embedding computation (storage/search integration is a subsequent schema step; see limitations).
 
-## What it implements
+## Neon setup
+Create a Neon project and database. Enable the `vector` extension if your Neon plan/role allows it:
+```sql
+CREATE EXTENSION IF NOT EXISTS vector;
+```
+Create three **private** Object Storage buckets:
+- `drone-videos`
+- `surveillance-frames`
+- `security-evidence`
 
-- Simulated timestamped video-frame observations and drone telemetry.
-- Optional uploaded-video object detection using Ultralytics YOLO11n.
-- Per-frame index with timestamp, source, location, altitude, description and image-object metadata.
-- Object observations with confidence and bounding boxes.
-- Deterministic events and security alerts:
-  - person detected
-  - possible loitering: person observed in at least 3 sampled frames at the same location within 5 minutes
-  - person detected in a restricted area/perimeter
-- Streamlit dashboard with events, alerts, frame index and object/location search.
-- SQLite persistence for a self-contained demo.
-- Unit tests for indexing and alert rules.
+The app currently uploads sampled frames to `surveillance-frames`. Original uploaded video and event evidence upload helpers are provided, but original-video archival and event snapshot policies are intentionally not automatic.
 
-## Important scope and limitations
+## Streamlit Secrets
+Add these keys in Streamlit Community Cloud → app → Settings → Secrets:
+```toml
+DATABASE_URL = "postgresql://USER:PASSWORD@HOST/DB?sslmode=require"
+AWS_ACCESS_KEY_ID = "..."
+AWS_SECRET_ACCESS_KEY = "..."
+AWS_ENDPOINT_URL_S3 = "https://YOUR-OBJECT-STORAGE-ENDPOINT"
+AWS_REGION = "YOUR-NEON-OBJECT-STORAGE-REGION"
+VIDEO_BUCKET = "drone-videos"
+FRAME_BUCKET = "surveillance-frames"
+EVIDENCE_BUCKET = "security-evidence"
+YOLO_MODEL = "yolo11n.pt"
+```
+Use the exact S3 endpoint, region and credentials shown in the Neon Object Storage console. Never commit secrets.
 
-This is a prototype, not a production drone command system. It does not connect to a real drone, ingest live RTSP, identify vehicle make/model or colour, or perform person re-identification. YOLO labels are generic model predictions. The loitering rule correlates detections at a location; it does not prove that the same individual remained there. Alerts must be reviewed by a human.
-
-The assignment asks for simulated video frames and telemetry, object/event analysis, rules-based alerts, frame indexing, tests, and a deployed dashboard. The demo simulation satisfies the required end-to-end path without external AI services. Uploaded-video inference is an optional extension.
-
-## Run locally
-
-Python 3.10 or 3.11 is recommended.
-
+## Run
 ```bash
-git clone <your-repository-url>
-cd flytbase-drone-security-analyst
-python -m venv .venv
-# Windows:
-.venv\Scripts\activate
-# macOS/Linux:
-source .venv/bin/activate
-
 pip install -r requirements.txt
 streamlit run app.py
 ```
-
-Open the local URL printed by Streamlit. Click **Run demo session** to populate the dashboard.
-
-## Run tests
-
+Run tests:
 ```bash
 pytest -q
 ```
 
-## Deploy on Streamlit Community Cloud
+## Processing
+The video uploader samples one frame per configured interval. YOLO + ByteTrack runs on each sampled frame. Each sampled image is uploaded to Neon Object Storage and metadata/detections/tracks are written to Neon PostgreSQL.
 
-1. Create a new GitHub repository.
-2. Upload all project files, preserving the folder structure.
-3. Open https://share.streamlit.io/ and sign in with GitHub.
-4. Select **Create app**.
-5. Choose the repository, branch and `app.py` as the main file.
-6. Deploy.
-
-The first uploaded-video analysis may download the YOLO model weights. The Streamlit host is CPU-oriented and has limited memory; use short videos and sample frames at a low rate. The simulation mode is lightweight and is the recommended evaluation path.
-
-## Data persistence
-
-The default database is `data/drone_agent.db` (SQLite). This is suitable for local development and a demonstration session, but Streamlit Community Cloud local storage is not guaranteed to persist across restarts/redeployments.
-
-For durable hosted persistence, add a managed PostgreSQL service and implement the PostgreSQL adapter before relying on the deployment for long-term records. Do not put database passwords in source control; use Streamlit app Secrets.
-
-## Architecture
-
-```text
-Simulated telemetry + frame descriptions / uploaded video
-                         |
-                   Ingestion layer
-                         |
-             Detection / observations
-                         |
-                Frame index (SQLite)
-                         |
-              Temporal event processor
-                         |
-                Rule-based alerting
-                         |
-             Streamlit monitoring UI
-```
-
-## Configuration
-
-- `DB_PATH`: SQLite database path (default `data/drone_agent.db`)
-- `YOLO_MODEL`: Ultralytics model name/path (default `yolo11n.pt`)
-
-## Suggested acceptance checks
-
-- Demo creates six indexed frames.
-- Person and vehicle observations are stored with timestamps.
-- A person observed repeatedly near the main gate creates a possible-loitering alert.
-- A person in `restricted area` creates a critical alert.
-- Searching `truck` returns matching indexed observations.
-- Alerts can be acknowledged in the dashboard.
+## Limitations to understand
+- ByteTrack IDs are local to one tracker/video session and can change after occlusion or missed detections.
+- The current temporal rules are demonstrative heuristics, not validated security classifiers.
+- The current CLIP checkbox computes embeddings but does not persist them or expose semantic search yet. Do not present semantic search as implemented until a pgvector table and query path are added and tested.
+- Zone entry/exit requires configured polygons and calibrated coordinates; this version does not claim to infer real property zones automatically.
+- Streamlit Community Cloud is not a continuous GPU service. Use short videos and modest sampling intervals.
+- Neon Object Storage S3 endpoint and credentials must be taken from the user's Neon console. Do not guess them.
