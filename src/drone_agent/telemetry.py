@@ -65,18 +65,18 @@ class TelemetrySimulator:
     def sample(self, timestamp: datetime, elapsed_seconds: float) -> dict:
         """Return one synthetic telemetry record for a video timestamp.
 
-        Normal mode simulates a small, bounded movement near the monitoring site.
+        Normal mode simulates bounded movement near the monitoring site.
         Fault scenarios inject one repeatable condition after two elapsed seconds.
         """
         elapsed = max(0.0, float(elapsed_seconds))
-        phase = elapsed / 24.0
+        phase = elapsed / 120.0
 
-        latitude = self.base_latitude + sin(phase) * 0.000015
-        longitude = self.base_longitude + cos(phase) * 0.000015
+        latitude = self.base_latitude + sin(phase) * 0.00005
+        longitude = self.base_longitude + cos(phase) * 0.00005
         altitude_m = 18.0 + sin(elapsed / 8.0) * 0.8
-        speed_mps = 0.4 + abs(cos(elapsed / 10.0)) * 0.4
-        heading_deg = (95.0 + elapsed * 2.0) % 360.0
-        battery_pct = max(0.0, 88.0 - elapsed * 0.0007)
+        speed_mps = 0.25 + abs(cos(elapsed / 10.0)) * 0.25
+        heading_deg = (95.0 + elapsed * 0.7) % 360.0
+        battery_pct = max(0.0, 88.0 - elapsed * 0.012)
         gps_status = "connected"
         gps_satellites = 17
         flight_status = "MONITORING"
@@ -122,6 +122,8 @@ class TelemetrySimulator:
             "gps_satellites": gps_satellites,
             "flight_status": flight_status,
             "geofence_status": geofence_status,
+            "geofence_radius_m": self.geofence_radius_m,
+            "max_altitude_m": self.max_altitude_m,
             "distance_from_home_m": round(distance_from_home_m, 1),
             "location_zone": "Main Gate",
             "scenario": self.scenario,
@@ -162,7 +164,8 @@ class TelemetryRuleEngine:
                 ),
             ))
 
-        if str(reading.get("gps_status", "")).lower() != "connected":
+        gps_status = str(reading.get("gps_status", "")).lower()
+        if gps_status != "connected":
             conditions.append((
                 "gps_disconnected",
                 "critical",
@@ -171,28 +174,34 @@ class TelemetryRuleEngine:
             ))
 
         if (
-            str(reading.get("gps_status", "")).lower() == "connected"
+            gps_status == "connected"
             and str(reading.get("geofence_status", "")).lower() == "outside"
         ):
+            radius_m = float(
+                reading.get("geofence_radius_m", DEFAULT_GEOFENCE_RADIUS_M)
+            )
             conditions.append((
                 "geofence_breach",
                 "critical",
                 "Drone geofence breach",
                 (
                     "Drone position is outside the configured "
-                    f"{DEFAULT_GEOFENCE_RADIUS_M:.0f} m monitoring geofence."
+                    f"{radius_m:.0f} m monitoring geofence."
                 ),
             ))
 
         altitude_m = float(reading.get("altitude_m", 0.0))
-        if altitude_m > self.max_altitude_m:
+        altitude_limit_m = float(
+            reading.get("max_altitude_m", self.max_altitude_m)
+        )
+        if altitude_m > altitude_limit_m:
             conditions.append((
                 "altitude_limit",
                 "high",
                 "Altitude limit exceeded",
                 (
                     f"Drone altitude is {altitude_m:.1f} m, above the configured "
-                    f"{self.max_altitude_m:.1f} m limit."
+                    f"{altitude_limit_m:.1f} m limit."
                 ),
             ))
 
